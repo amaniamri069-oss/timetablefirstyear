@@ -246,9 +246,7 @@ h1 span { color: #ffe7a3; }
 @media (max-width: 520px) { .trow { grid-template-columns: 1fr auto; } .trow .w { grid-column: 1 / -1; grid-row: 2; } }
 
 /* ---------- week grid ---------- */
-.week { display: none; }
 .agenda-wrap { display: block; }
-@media (min-width: 860px) { .week { display: block; } .agenda-wrap { display: none; } }
 .grid-scroll { overflow-x: auto; border-radius: 28px; }
 .grid { display: grid; grid-template-columns: 64px repeat(5, minmax(0, 1fr)); min-width: 780px; }
 .gh { display: flex; align-items: center; justify-content: center; gap: 8px; font-family: var(--font-display); font-weight: 700; border-bottom: 1px solid var(--glass-line); border-left: 1px solid var(--glass-line); }
@@ -289,6 +287,24 @@ h1 span { color: #ffe7a3; }
 .ag-card .name { font-weight: 600; }
 .ag-card p { margin: 2px 0 0; font-size: 13.5px; }
 .empty { color: var(--muted); padding: 18px; border-radius: 20px; background: var(--bg); box-shadow: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light); }
+
+/* ---------- day timeline: pick a day, see its classes as bars ---------- */
+.timeline { padding: 18px 18px 18px 14px; overflow: hidden; }
+.tl-body { position: relative; margin-left: 58px; }
+.tl-hour { position: absolute; left: -58px; width: 46px; text-align: right; transform: translateY(-50%); font-family: var(--font-mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tl-line { position: absolute; left: 0; right: 0; height: 1px; background: var(--glass-line); }
+.tl-bar {
+  position: absolute; left: 0; right: 6px; padding: 10px 14px; border-radius: 18px;
+  background: var(--cbg); color: var(--cink); overflow: hidden; min-width: 0;
+  display: flex; flex-direction: column; gap: 2px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 4px 5px 12px var(--shadow-dark);
+  transition: box-shadow 0.3s ease;
+}
+.tl-bar.is-live { box-shadow: 0 0 0 2px var(--accent), 0 8px 22px rgba(77, 111, 224, 0.3); }
+.tl-bar .live-tag { align-self: flex-start; }
+.tl-bar .code { font-family: var(--font-mono); font-size: 11px; opacity: 0.85; }
+.tl-bar .name { font-weight: 600; font-size: 14px; line-height: 1.25; }
+.tl-bar .meta { font-size: 12.5px; opacity: 0.9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- add to calendar: one button for the month ---------- */
 .cal { padding: 24px 22px; margin-top: 28px; }
@@ -347,7 +363,7 @@ footer p.small { margin: 6px 0 0; color: var(--muted); font-size: 13px; max-widt
 
 /* ---------- print (used for the PDF) ---------- */
 @media print {
-  .orbs, .live, .switch, .chips, .pick-title, .today, .agenda-wrap, .cal, .motif, .live-tag, .glass::after { display: none !important; }
+  .orbs, .live, .switch, .chips, .pick-title, .today, .tabs, .cal, .motif, .live-tag, .glass::after { display: none !important; }
   .glass, .course, .chip { background: #fff !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none !important; }
   body { background: #fff !important; color: #111 !important; }
   .hero { background: #fff !important; color: #111 !important; margin-top: 0 !important; padding-top: 0 !important; padding-bottom: 8px; }
@@ -398,12 +414,10 @@ footer p.small { margin: 6px 0 0; color: var(--muted); font-size: 13px; max-widt
 
   <section class="glass today" id="today" aria-live="polite"></section>
 
-  <section class="week" aria-label="Weekly timetable"><div class="glass grid-scroll"><div class="grid" id="grid"></div></div></section>
-
   <section class="agenda-wrap" aria-label="Daily timetable">
     <div class="tabs" id="tabs" role="tablist"></div>
     <h3 class="day-title" id="dayTitle"></h3>
-    <ul class="agenda" id="agenda"></ul>
+    <div class="glass timeline" id="agenda"></div>
   </section>
 
   <section class="glass cal" aria-labelledby="calTitle">
@@ -753,29 +767,42 @@ footer p.small { margin: 6px 0 0; color: var(--muted); font-size: 13px; max-widt
   }
 
   /* ---------- phone agenda ---------- */
+  var HOUR_PX = 80;
   function renderAgenda() {
     var t = todayInfo();
     Array.prototype.forEach.call(document.getElementById("tabs").children, function (b, i) {
       b.setAttribute("aria-selected", i === state.dayShown ? "true" : "false");
     });
     document.getElementById("dayTitle").textContent = DAYS[state.dayShown] + (state.dayShown === t.idx ? " (today)" : "");
-    var ag = document.getElementById("agenda");
-    clear(ag);
+    var box = document.getElementById("agenda");
+    clear(box);
     var list = daySessions(state.cls, state.dayShown);
-    if (!list.length) { ag.appendChild(el("li", "empty", "No classes on this day.")); return; }
+    if (!list.length) { box.appendChild(el("div", "empty", "No classes on this day.")); return; }
+    var first = Math.min.apply(null, list.map(function (s) { return s.s; }));
+    var last = Math.max.apply(null, list.map(function (s) { return s.e; }));
+    var body = el("div", "tl-body");
+    body.style.height = ((last - first) * HOUR_PX) + "px";
+    for (var h = first; h <= last; h++) {
+      var y = (h - first) * HOUR_PX;
+      var lab = el("div", "tl-hour", hh(h));
+      lab.style.top = y + "px";
+      body.appendChild(lab);
+      var line = el("div", "tl-line");
+      line.style.top = y + "px";
+      body.appendChild(line);
+    }
     list.forEach(function (s) {
-      var li = el("li", "ag");
-      var tm = el("div", "ag-time", hh(s.s));
-      tm.appendChild(el("small", null, hh(s.e)));
-      var card = el("div", "ag-card k" + s.k);
-      card.appendChild(el("div", "code", s.code));
-      card.appendChild(el("div", "name", s.name));
-      card.appendChild(el("p", null, s.who.join(", ")));
-      card.appendChild(el("p", null, s.v));
-      li.appendChild(tm);
-      li.appendChild(card);
-      ag.appendChild(li);
+      var live = t.idx === state.dayShown && t.h >= s.s && t.h < s.e;
+      var bar = el("div", "tl-bar k" + s.k + (live ? " is-live" : ""));
+      bar.style.top = ((s.s - first) * HOUR_PX + 4) + "px";
+      bar.style.height = ((s.e - s.s) * HOUR_PX - 8) + "px";
+      if (live) bar.appendChild(el("span", "live-tag", "Live now"));
+      bar.appendChild(el("span", "code", s.code));
+      bar.appendChild(el("span", "name", s.name));
+      bar.appendChild(el("span", "meta", s.who.join(", ") + " · " + s.v));
+      body.appendChild(bar);
     });
+    box.appendChild(body);
   }
 
   /* ---------- add to calendar: one button for the whole month ---------- */
@@ -918,7 +945,6 @@ footer p.small { margin: 6px 0 0; color: var(--muted); font-size: 13px; max-widt
   function renderAll() {
     updateLive();
     renderToday();
-    renderGrid();
     renderAgenda();
     renderCalendar();
   }
@@ -955,7 +981,7 @@ footer p.small { margin: 6px 0 0; color: var(--muted); font-size: 13px; max-widt
     if (!state.cls) return;
     updateLive();
     renderToday();
-    renderGrid();
+    renderAgenda();
   }, 30000);
 
   /* ---------- routing ---------- */
