@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Class Rep Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="modules.js"></script>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #e4e9f2; --fg: #1b2538; --muted: #5d6a82; --accent: #4d6fe0; --accent-2: #8a6cf0; --on-accent: #ffffff;
+  --glass: rgba(255, 255, 255, 0.6); --line: rgba(255, 255, 255, 0.85);
+  --sd: rgba(160, 172, 196, 0.6); --sl: rgba(255, 255, 255, 0.95); --danger: #b93a3a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #0e1424; --fg: #e9eefb; --muted: #8e9bb8; --accent: #7d9dff; --accent-2: #a98bff; --on-accent: #0a1430;
+    --glass: rgba(255, 255, 255, 0.07); --line: rgba(255, 255, 255, 0.14);
+    --sd: rgba(2, 5, 14, 0.78); --sl: rgba(96, 116, 166, 0.18); --danger: #ff8a8a;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font: 15px/1.5 Inter, "Segoe UI", system-ui, sans-serif;
+}
+.wrap {
+  max-width: 720px; margin: 0 auto;
+  padding: max(18px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 48px max(16px, env(safe-area-inset-left, 0px));
+}
+header.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.eyebrow { margin: 0; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+h1 { margin: 4px 0 0; font: 800 30px/1.1 "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif; }
+h2 { margin: 0 0 14px; font: 700 19px "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif; }
+.card {
+  margin-bottom: 18px; padding: 20px; border-radius: 24px;
+  background: var(--glass); border: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(22px) saturate(170%); backdrop-filter: blur(22px) saturate(170%);
+  box-shadow: 10px 10px 22px var(--sd), -10px -10px 22px var(--sl);
+}
+label { display: block; margin-bottom: 12px; font-size: 13px; color: var(--muted); }
+input, select, textarea {
+  display: block; width: 100%; margin-top: 6px; padding: 12px 14px;
+  border: 0; border-radius: 16px; background: var(--bg); color: var(--fg); font: inherit;
+  box-shadow: inset 4px 4px 9px var(--sd), inset -4px -4px 9px var(--sl);
+}
+input[type="file"] { padding: 10px; font-size: 14px; }
+textarea { resize: vertical; }
+button {
+  padding: 11px 20px; border: 0; border-radius: 999px; cursor: pointer;
+  font: 600 14px Inter, system-ui, sans-serif; color: var(--fg); background: var(--bg);
+  box-shadow: 6px 6px 12px var(--sd), -6px -6px 12px var(--sl);
+}
+button.primary { color: var(--on-accent); background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+button.danger { color: var(--danger); }
+button:disabled { opacity: 0.55; cursor: default; }
+.notice { min-height: 1.4em; margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+.notice.err { color: var(--danger); }
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 14px; border-radius: 18px; background: var(--bg);
+  box-shadow: inset 3px 3px 7px var(--sd), inset -3px -3px 7px var(--sl);
+}
+.row > div { min-width: 0; }
+.row b { display: block; overflow-wrap: anywhere; }
+.row span { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.credit { margin: 28px 0 0; text-align: center; font-size: 13px; color: var(--muted); }
+.credit span { color: var(--fg); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <p class="eyebrow">Class representatives</p>
+      <h1>Notes and materials</h1>
+    </div>
+    <button id="logout" type="button" hidden>Sign out</button>
+  </header>
+
+  <section id="loginView" class="card" hidden>
+    <h2>Sign in</h2>
+    <form id="loginForm">
+      <label>Email<input id="email" type="email" autocomplete="username" required></label>
+      <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+      <button id="loginBtn" class="primary" type="submit">Sign in</button>
+      <p id="loginMsg" class="notice" role="status"></p>
+    </form>
+  </section>
+
+  <div id="dashView" hidden>
+    <section class="card">
+      <p id="who" class="notice" style="margin:0"></p>
+      <h2 id="classTitle" style="margin-top:6px"></h2>
+    </section>
+
+    <section class="card">
+      <h2>Post a note or material</h2>
+      <form id="postForm">
+        <label>Module<select id="module" required></select></label>
+        <label>Title<input id="title" maxlength="120" required></label>
+        <label>Notes (optional)<textarea id="notes" rows="5"></textarea></label>
+        <label>File (optional, up to 50 MB)<input id="file" type="file"></label>
+        <button id="postBtn" class="primary" type="submit">Post to students</button>
+        <p id="postMsg" class="notice" role="status"></p>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Posted for your class</h2>
+      <ul id="list" class="list"></ul>
+    </section>
+  </div>
+  <p class="credit">Made by <span>AMANI AMRI, the CR of BBSE1 (TIU project)</span></p>
+</div>
+
+<script>
+(function () {
+  var sb = window.sb;
+  var BUCKET = window.MATERIALS_BUCKET;
+  var $ = function (id) { return document.getElementById(id); };
+  var email = null, rep = null, cls = null;
+
+  function msg(id, text, bad) {
+    var n = $(id);
+    n.textContent = text || "";
+    n.className = bad ? "notice err" : "notice";
+  }
+
+  function note(text) {
+    var li = document.createElement("li");
+    li.className = "notice";
+    li.textContent = text;
+    return li;
+  }
+
+  function safeName(n) { return n.replace(/[^a-zA-Z0-9._-]+/g, "_"); }
+
+  // Stops a request that never answers from leaving the page stuck on "Checking…".
+  function withTimeout(promise, ms) {
+    return Promise.race([
+      promise,
+      new Promise(function (_, reject) {
+        setTimeout(function () { reject(new Error("The server did not answer. Reload the page and try again.")); }, ms);
+      })
+    ]);
+  }
+
+  if (!sb) {
+    $("loginView").hidden = false;
+    var why;
+    if (typeof window.SUPABASE_CONFIGURED === "undefined") {
+      why = "config.js did not load. Keep it in the same folder as admin.html and open the page from that folder.";
+    } else if (!window.SUPABASE_CONFIGURED) {
+      why = "config.js still has placeholder values. Add your project URL and anon key.";
+    } else {
+      why = "The Supabase library did not load. Check your internet connection and reload the page.";
+    }
+    msg("loginMsg", why, true);
+    $("loginForm").querySelectorAll("input, button").forEach(function (n) { n.disabled = true; });
+    return;
+  }
+
+  function showLogin(text, bad) {
+    rep = null; cls = null; email = null;
+    $("dashView").hidden = true;
+    $("loginView").hidden = false;
+    $("logout").hidden = true;
+    msg("loginMsg", text || "", !!bad);
+  }
+
+  function showDash() {
+    $("loginView").hidden = true;
+    $("dashView").hidden = false;
+    $("logout").hidden = false;
+    $("who").textContent = "Signed in as " + email + (rep.full_name ? " (" + rep.full_name + ")" : "");
+    $("classTitle").textContent = cls.name;
+    var sel = $("module");
+    sel.textContent = "";
+    cls.modules.forEach(function (m) {
+      var o = document.createElement("option");
+      o.value = m[0];
+      o.textContent = m[0] + " · " + m[1];
+      sel.appendChild(o);
+    });
+    msg("postMsg", "");
+    loadList();
+  }
+
+  // Looks up which class this signed-in account represents. Runs only after sign-in
+  // or on page load, never inside the auth event callback.
+  async function checkRep(session) {
+    email = session.user.email.toLowerCase();
+    msg("loginMsg", "Checking your class…");
+    try {
+      var r = await withTimeout(
+        sb.from("class_reps").select("class_id, full_name").eq("email", email).maybeSingle(),
+        10000
+      );
+      if (r.error) throw new Error(r.error.message);
+      if (!r.data) {
+        showLogin("The account " + email + " is not listed as a class representative.", true);
+        sb.auth.signOut();
+        return;
+      }
+      rep = r.data;
+      cls = window.classById(rep.class_id);
+      showDash();
+    } catch (e) {
+      showLogin("Could not check your class: " + (e.message || e), true);
+      sb.auth.signOut();
+    }
+  }
+
+  async function loadList() {
+    var ul = $("list");
+    ul.textContent = "";
+    try {
+      var res = await sb.from("materials").select("*").eq("class_id", cls.id).order("created_at", { ascending: false });
+      if (res.error) throw res.error;
+      if (!res.data.length) { ul.appendChild(note("Nothing posted yet.")); return; }
+      res.data.forEach(function (m) {
+        var li = document.createElement("li");
+        li.className = "row";
+        var info = document.createElement("div");
+        var t = document.createElement("b");
+        t.textContent = m.title;
+        var s = document.createElement("span");
+        s.textContent = m.course_code + " · " + new Date(m.created_at).toLocaleString() + (m.file_name ? " · " + m.file_name : "");
+        info.appendChild(t);
+        info.appendChild(s);
+        var del = document.createElement("button");
+        del.type = "button";
+        del.className = "danger";
+        del.textContent = "Delete";
+        del.addEventListener("click", function () { removeItem(m, del); });
+        li.appendChild(info);
+        li.appendChild(del);
+        ul.appendChild(li);
+      });
+    } catch (e) {
+      ul.appendChild(note("Could not load the list: " + (e.message || e)));
+    }
+  }
+
+  async function removeItem(m, btn) {
+    if (!window.confirm("Delete \"" + m.title + "\" for students too?")) return;
+    btn.disabled = true;
+    var del = await sb.from("materials").delete().eq("id", m.id);
+    if (del.error) {
+      window.alert("Could not delete: " + del.error.message);
+      btn.disabled = false;
+      return;
+    }
+    if (m.file_path) await sb.storage.from(BUCKET).remove([m.file_path]);
+    loadList();
+  }
+
+  $("loginForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    $("loginBtn").disabled = true;
+    msg("loginMsg", "Signing in…");
+    try {
+      var res = await withTimeout(sb.auth.signInWithPassword({
+        email: $("email").value.trim().toLowerCase(),
+        password: $("password").value
+      }), 15000);
+      if (res.error) {
+        msg("loginMsg", "Email or password is not correct, or the account is not confirmed yet.", true);
+      } else {
+        await checkRep(res.data.session);
+      }
+    } catch (err) {
+      msg("loginMsg", "Could not reach Supabase: " + (err.message || err), true);
+    } finally {
+      $("loginBtn").disabled = false;
+    }
+  });
+
+  $("logout").addEventListener("click", async function () {
+    await sb.auth.signOut();
+    showLogin("", false);
+  });
+
+  $("postForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    if (!cls) return;
+    var code = $("module").value;
+    var title = $("title").value.trim();
+    var notes = $("notes").value.trim();
+    var file = $("file").files[0];
+    if (!title) { msg("postMsg", "Write a title first.", true); return; }
+    if (file && file.size > 50 * 1024 * 1024) { msg("postMsg", "That file is larger than 50 MB.", true); return; }
+
+    $("postBtn").disabled = true;
+    msg("postMsg", "Posting…");
+    try {
+      var row = { class_id: cls.id, course_code: code, title: title, body: notes || null, created_by: email };
+      if (file) {
+        var path = cls.id + "/" + code + "/" + Date.now() + "-" + safeName(file.name);
+        var up = await sb.storage.from(BUCKET).upload(path, file, { upsert: false });
+        if (up.error) throw up.error;
+        row.file_path = path;
+        row.file_name = file.name;
+      }
+      var ins = await sb.from("materials").insert(row);
+      if (ins.error) throw ins.error;
+      $("postForm").reset();
+      msg("postMsg", "Posted. Students can see it now.");
+      loadList();
+    } catch (err) {
+      msg("postMsg", "Could not post: " + (err.message || err), true);
+    } finally {
+      $("postBtn").disabled = false;
+    }
+  });
+
+  // On page load: if a session is already saved in this browser, check it once.
+  $("loginView").hidden = false;
+  withTimeout(sb.auth.getSession(), 10000).then(function (s) {
+    if (s && s.data && s.data.session) checkRep(s.data.session);
+    else showLogin("", false);
+  }).catch(function (e) {
+    showLogin("Could not reach Supabase: " + (e.message || e), true);
+  });
+})();
+</script>
+</body>
+</html>

@@ -3,6 +3,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="materials.css">
 <style>
 /* Layout: glass hero with live status and theme switch, neumorphic class chips, today card, week grid (wide) or day tabs (phone), one add-to-calendar button, courses, footer */
 :root {
@@ -451,6 +452,8 @@ footer p.small { margin: 6px 0 0; color: var(--muted); font-size: 13px; max-widt
     <p class="cal-note" id="calNote"></p>
     <ul class="cal-list" id="calList"></ul>
   </details>
+
+  <section class="materials" id="materials" aria-live="polite"></section>
 
   <h2 class="section-title" style="margin-top:46px">Courses and lecturers</h2>
   <ul class="course-list" id="courses"></ul>
@@ -1008,3 +1011,7 @@ footer p.small { margin: 6px 0 0; color: var(--muted); font-size: 13px; max-widt
   start();
 })();
 </script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="modules.js"></script>
+<script src="materials.js"></script>
